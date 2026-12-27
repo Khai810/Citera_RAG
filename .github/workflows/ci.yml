@@ -1,0 +1,39 @@
+name: PR Quality & Security Check
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+jobs:
+  check:
+    name: Validate Conventions, Security & Python Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Block sensitive or ignored files from being tracked
+        run: |
+          FORBIDDEN=$(git ls-files | grep -E '(^|/)\.env($|\.)|(^|/)[Rr][Oo][Aa][Dd][Mm][Aa][Pp]\.md$' | grep -v -E '(^|/)\.env\.example$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Phát hiện file không được phép public trong Git:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile & check Python syntax
+        run: python -m compileall -q .
+
+      - name: Lint with Ruff
+        run: |
+          pip install --quiet ruff
+          ruff check .

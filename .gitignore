@@ -1,0 +1,50 @@
+# =========================
+# Secrets & Environment Files (DO NOT PUBLIC)
+# =========================
+.env
+.env.*
+*.env
+!.env.example
+
+# =========================
+# Private Planning / Roadmap
+# =========================
+ROADMAP.md
+roadmap.md
+
+# =========================
+# Python & Virtual Environments
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# =========================
+# Local Data, Vector Store, Index & Logs
+# =========================
+chroma_db/*
+!chroma_db/.gitkeep
+bm25_index/*
+!bm25_index/.gitkeep
+logs/*
+!logs/.gitkeep
+TrainData/*
+!TrainData/.gitkeep
+
+# =========================
+# OS & Editor
+# =========================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

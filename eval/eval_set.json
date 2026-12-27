@@ -1,0 +1,16 @@
+[
+  {
+    "id": "q1",
+    "category": "fact",
+    "question": "Thay bằng câu hỏi định nghĩa / thông tin trực tiếp từ tài liệu của bạn",
+    "expected_source": "example.pdf",
+    "expected_answer_keywords": []
+  },
+  {
+    "id": "q2",
+    "category": "out_of_scope",
+    "question": "Thay bằng câu hỏi không có trong tài liệu để kiểm tra khả năng từ chối",
+    "expected_source": null,
+    "expected_answer_keywords": []
+  }
+]
