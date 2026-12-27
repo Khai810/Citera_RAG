@@ -19,17 +19,28 @@ class Settings:
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
     # Embedding & Reranking
+    # EMBED_PROVIDER hỗ trợ: "cohere", "local", "gemini", "ollama"
     embed_provider: str = os.getenv("EMBED_PROVIDER", "cohere").strip().lower()
     rerank_provider: str = os.getenv("RERANK_PROVIDER", "cohere").strip().lower()
     cohere_api_key: str = os.getenv("COHERE_API_KEY", "").strip()
+    cohere_embed_model: str = os.getenv("COHERE_EMBED_MODEL", "embed-multilingual-v3.0").strip()
+    gemini_embed_model: str = os.getenv(
+        "GEMINI_EMBED_MODEL", "models/text-embedding-004"
+    ).strip()
+    ollama_embed_model: str = os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text").strip()
     local_embed_model: str = os.getenv("LOCAL_EMBED_MODEL", "BAAI/bge-m3").strip()
     local_rerank_model: str = os.getenv("LOCAL_RERANK_MODEL", "BAAI/bge-reranker-v2-m3").strip()
 
-    # Paths
+    # Paths & Collection
     train_data_path: Path = Path(os.getenv("TRAIN_DATA_PATH", "./TrainData"))
     chroma_db_path: Path = Path(os.getenv("CHROMA_DB_PATH", "./chroma_db"))
+    chroma_collection_name: str = os.getenv("CHROMA_COLLECTION_NAME", "citera_docs").strip()
     bm25_index_path: Path = Path(os.getenv("BM25_INDEX_PATH", "./bm25_index/index.pkl"))
     logs_path: Path = Path(os.getenv("LOGS_PATH", "./logs/queries.jsonl"))
+
+    # Chunking parameters (MVP RecursiveCharacterTextSplitter)
+    chunk_size: int = int(os.getenv("CHUNK_SIZE", "800"))
+    chunk_overlap: int = int(os.getenv("CHUNK_OVERLAP", "150"))
 
     # Retrieval parameters
     top_k_bm25: int = int(os.getenv("TOP_K_BM25", "15"))
