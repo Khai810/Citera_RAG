@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from config import settings
 
 
 def get_llm(
-    provider: Optional[str] = None,
-    model: Optional[str] = None,
+    provider: str | None = None,
+    model: str | None = None,
     temperature: float = 0.2,
     streaming: bool = True,
 ) -> BaseChatModel:
