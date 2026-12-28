@@ -78,8 +78,10 @@ Citera_RAG/
 │       └── ci.yml                 # Kiểm tra tự động trên mỗi PR
 ├── eval/
 │   └── eval_set.json              # Bộ câu hỏi đánh giá chất lượng RAG
-├── ingestion_pipeline/            # Loader, Tracker (SHA-256), Chunker, Embedder
-├── retrieval_pipeline/            # Query Rewriter, Hybrid Retriever, Generator
+├── ingestion_pipeline/            # Loader (PDF/TXT/MD), Chunker, Chroma Embedder
+├── retrieval_pipeline/            # Chroma Vector Retriever & Grounded Generator
+├── tests/
+│   └── test_mvp_pipeline.py       # Kiểm thử tự động end-to-end luồng MVP
 ├── TrainData/                     # Thư mục chứa tài liệu đầu vào (git-ignored)
 ├── bm25_index/                    # Cache chỉ mục BM25 trên đĩa (git-ignored)
 ├── chroma_db/                     # Cơ sở dữ liệu vector Chroma (git-ignored)
@@ -88,6 +90,7 @@ Citera_RAG/
 ├── .gitignore                     # Chặn file nhạy cảm (.env*, dữ liệu, cache, kế hoạch nội bộ)
 ├── CONTRIBUTING.md                # Quy ước phân nhánh, commit, code style & PR review
 ├── README.md                      # Tài liệu dự án
+├── cli.py                         # Công cụ CLI chạy ingest & hỏi đáp trên terminal
 ├── config.py                      # Quản lý cấu hình tập trung từ biến môi trường
 ├── llm_factory.py                 # Khởi tạo linh hoạt client Ollama hoặc Gemini
 └── requirements.txt               # Danh sách thư viện Python
@@ -136,12 +139,26 @@ Chỉnh sửa `.env` theo chế độ bạn muốn chạy:
 - **Cấu hình Embedding & Reranker:**
   - Điền `COHERE_API_KEY` nếu dùng `EMBED_PROVIDER=cohere` / `RERANK_PROVIDER=cohere`, hoặc chuyển sang `local` để dùng mô hình HuggingFace tại máy.
 
-### 3. Chạy ứng dụng
+### 3. Chạy qua CLI (Giai đoạn 1 — MVP)
 
-Đặt tài liệu học tập (`PDF`, `DOCX`) vào `TrainData/` (hoặc tải lên trực tiếp từ giao diện khi hoàn tất UI):
+Đặt tài liệu học tập (`PDF`, `TXT`, `MD`) vào `TrainData/`, sau đó nạp vào ChromaDB và hỏi đáp ngay trên terminal:
 
 ```bash
-streamlit run app.py
+# 1. Đọc tài liệu trong TrainData/, chia chunk và lưu vào ChromaDB
+python cli.py ingest
+
+# 2. Hỏi 1 câu đơn lẻ (tự động dùng LLM_PROVIDER trong .env hoặc ghi đè qua --provider)
+python cli.py ask "Nội dung chính của chương 1 là gì?"
+python cli.py ask "Tóm tắt thuật toán chính" --provider ollama
+
+# 3. Chế độ hội thoại tương tác nhiều lượt trên terminal (hỗ trợ streaming)
+python cli.py chat
+```
+
+Chạy bộ kiểm thử tự động:
+
+```bash
+pytest -q
 ```
 
 ---

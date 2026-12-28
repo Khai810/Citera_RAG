@@ -30,10 +30,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install core & lint/test dependencies
+        run: |
+          pip install --quiet \
+            python-dotenv pydantic pypdf chromadb \
+            langchain-core langchain-text-splitters langchain-chroma \
+            pytest ruff
+
       - name: Compile & check Python syntax
         run: python -m compileall -q .
 
       - name: Lint with Ruff
-        run: |
-          pip install --quiet ruff
-          ruff check .
+        run: ruff check .
+
+      - name: Run unit & MVP pipeline tests
+        run: pytest -q
