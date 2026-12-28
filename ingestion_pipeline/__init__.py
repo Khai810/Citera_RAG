@@ -7,7 +7,7 @@ from pathlib import Path
 from langchain_core.embeddings import Embeddings
 
 from ingestion_pipeline.chunker import split_documents
-from ingestion_pipeline.embedder import embed_and_store_chunks
+from ingestion_pipeline.embedder import embed_and_store_chunks, reset_vector_store
 from ingestion_pipeline.loader import load_documents
 
 
@@ -17,8 +17,15 @@ def run_ingestion_pipeline(
     collection_name: str | None = None,
     embeddings: Embeddings | None = None,
     batch_delay: float | None = None,
+    reset: bool = False,
 ) -> dict[str, int]:
     """Run the end-to-end Phase 1 MVP ingestion pipeline."""
+    if reset:
+        reset_vector_store(
+            persist_directory=persist_directory,
+            collection_name=collection_name,
+        )
+
     documents = load_documents(data_dir=data_dir)
     unique_files = {str(doc.metadata.get("source", "")) for doc in documents}
     chunks = split_documents(documents)

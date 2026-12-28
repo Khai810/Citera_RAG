@@ -56,6 +56,24 @@ def get_embeddings(provider: str | None = None) -> Embeddings:
     )
 
 
+def reset_vector_store(
+    persist_directory: Path | None = None,
+    collection_name: str | None = None,
+) -> None:
+    """Delete the existing ChromaDB collection (useful when switching embedding models)."""
+    import chromadb
+
+    db_path = Path(persist_directory or settings.chroma_db_path)
+    if not db_path.exists():
+        return
+
+    client = chromadb.PersistentClient(path=str(db_path))
+    target_collection = collection_name or settings.chroma_collection_name
+    existing = {col.name for col in client.list_collections()}
+    if target_collection in existing:
+        client.delete_collection(target_collection)
+
+
 def get_vector_store(
     embeddings: Embeddings | None = None,
     persist_directory: Path | None = None,

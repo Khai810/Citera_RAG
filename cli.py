@@ -26,8 +26,22 @@ def _print_sources(sources: list) -> None:
 
 def _handle_ingest(args: argparse.Namespace) -> int:
     data_dir = Path(args.data_dir) if args.data_dir else settings.train_data_path
+    if args.reset:
+        print("Đang xóa collection cũ trong ChromaDB (--reset)...")
     print(f"Đang nạp tài liệu từ: {data_dir} (EMBED_PROVIDER={settings.embed_provider})...")
-    stats = run_ingestion_pipeline(data_dir=data_dir)
+    try:
+        stats = run_ingestion_pipeline(data_dir=data_dir, reset=args.reset)
+    except Exception as exc:
+        if "dimension" in str(exc).lower():
+            print(
+                f"\n[Lỗi lệch số chiều vector]: {exc}\n"
+                "-> Bạn vừa đổi sang model embedding khác số chiều so với dữ liệu cũ.\n"
+                "-> Hãy chạy lại với cờ --reset:\n"
+                "   .venv/bin/python cli.py ingest --reset",
+                file=sys.stderr,
+            )
+            return 1
+        raise
     print(
         f"Hoàn tất! Đã xử lý {stats['files']} file, "
         f"{stats['pages']} trang -> lưu {stats['chunks']} chunks vào ChromaDB."
@@ -96,6 +110,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Đường dẫn thư mục tài liệu (mặc định đọc từ TRAIN_DATA_PATH)",
+    )
+    ingest_parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Xóa collection ChromaDB cũ trước khi nạp lại (cần dùng khi đổi model embedding)",
     )
 
     ask_parser = subparsers.add_parser(
