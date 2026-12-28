@@ -43,8 +43,11 @@ def _handle_ingest(args: argparse.Namespace) -> int:
             return 1
         raise
     print(
-        f"Hoàn tất! Đã xử lý {stats['files']} file, "
-        f"{stats['pages']} trang -> lưu {stats['chunks']} chunks vào ChromaDB."
+        f"Hoàn tất! Tổng file: {stats['files']} "
+        f"(mới: {stats['added_files']}, sửa: {stats['modified_files']}, "
+        f"bỏ qua không đổi: {stats['skipped_files']}, xóa: {stats['deleted_files']})\n"
+        f"-> Đã nạp {stats['pages']} trang -> {stats['chunks']} chunks mới vào ChromaDB "
+        f"| Tổng BM25 index trên đĩa: {stats['bm25_chunks']} chunks."
     )
     return 0
 

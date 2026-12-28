@@ -38,7 +38,17 @@ class Settings:
     bm25_index_path: Path = Path(os.getenv("BM25_INDEX_PATH", "./bm25_index/index.pkl"))
     logs_path: Path = Path(os.getenv("LOGS_PATH", "./logs/queries.jsonl"))
 
-    # Chunking parameters (MVP RecursiveCharacterTextSplitter)
+    # Phase 2 Parser & Chunking parameters
+    # PARSER_BACKEND: "auto" (ưu tiên Docling nếu đã cài, fallback parser nhanh), "docling", "fast"
+    parser_backend: str = os.getenv("PARSER_BACKEND", "auto").strip().lower()
+    # CHUNKER_MODE: "semantic" hoặc "recursive"
+    chunker_mode: str = os.getenv("CHUNKER_MODE", "semantic").strip().lower()
+    semantic_similarity_threshold: float = float(
+        os.getenv("SEMANTIC_SIMILARITY_THRESHOLD", "0.55")
+    )
+    enable_contextual_prefix: bool = os.getenv(
+        "ENABLE_CONTEXTUAL_PREFIX", "true"
+    ).strip().lower() in {"1", "true", "yes"}
     chunk_size: int = int(os.getenv("CHUNK_SIZE", "800"))
     chunk_overlap: int = int(os.getenv("CHUNK_OVERLAP", "150"))
 
@@ -49,9 +59,10 @@ class Settings:
     rerank_threshold: float = float(os.getenv("RERANK_THRESHOLD", "0.35"))
     memory_window: int = int(os.getenv("MEMORY_WINDOW", "10"))
 
-    # Ingestion batching
+    # Ingestion batching & retry
     embed_batch_size: int = int(os.getenv("EMBED_BATCH_SIZE", "25"))
     embed_batch_delay: float = float(os.getenv("EMBED_BATCH_DELAY", "1.0"))
+    embed_max_retries: int = int(os.getenv("EMBED_MAX_RETRIES", "3"))
 
 
 settings = Settings()
