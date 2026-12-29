@@ -2,32 +2,62 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 from config import settings
 from ingestion_pipeline import run_ingestion_pipeline
-from retrieval_pipeline import ask_question, retrieve_documents, stream_answer
+from retrieval_pipeline import (
+    RetrievalDiagnostics,
+    ask_question,
+    log_query_event,
+    retrieve_with_diagnostics,
+    stream_answer,
+)
 
 
-def _print_sources(sources: list) -> None:
+def _print_sources(
+    sources: list,
+    diag: RetrievalDiagnostics | None = None,
+) -> None:
+    if diag is not None:
+        print(
+            f"\n[Chẩn đoán Truy xuất]: mode={diag.mode} | reranker={diag.reranker_used} "
+            f"| threshold={diag.threshold:.2f} | BM25={diag.bm25_hits}, "
+            f"Vector={diag.vector_hits} -> RRF gộp={diag.merged_unique} "
+            f"-> Đạt ngưỡng={diag.passed_threshold} "
+            f"({diag.latency_ms.get('retrieval_total', 0.0):.1f} ms)"
+        )
+
     if not sources:
-        print("\n[Nguồn tham khảo]: Không tìm thấy đoạn tài liệu nào trong ChromaDB.")
+        print(
+            "[Nguồn tham khảo]: Không có đoạn nào đạt ngưỡng tin cậy "
+            "-> Đã dừng sớm, không gọi LLM suy diễn."
+        )
         return
 
-    print("\n[Nguồn tham khảo]:")
+    print("[Nguồn tham khảo]:")
     for idx, doc in enumerate(sources, start=1):
         source = doc.metadata.get("source", "unknown")
         page = doc.metadata.get("page", "?")
-        dist = doc.metadata.get("vector_distance")
-        score_str = f" | distance={dist:.4f}" if isinstance(dist, float) else ""
-        snippet = " ".join(doc.page_content.split())[:140]
-        print(f"  {idx}. [{source} - Trang {page}{score_str}] {snippet}...")
+        score = doc.metadata.get("rerank_score")
+        b_rank = doc.metadata.get("bm25_rank", "-")
+        v_rank = doc.metadata.get("vector_rank", "-")
+        score_str = f" | score={score:.3f}" if isinstance(score, float) else ""
+        rank_str = f" (BM25#{b_rank}, Vec#{v_rank})"
+        first_line = " ".join(
+            ln
+            for ln in doc.page_content.splitlines()
+            if not ln.startswith("[Tài liệu:")
+        )[:130]
+        snippet = first_line or " ".join(doc.page_content.split())[:130]
+        print(f"  {idx}. [{source} - Trang {page}{score_str}{rank_str}] {snippet}...")
 
 
 def _handle_ingest(args: argparse.Namespace) -> int:
     data_dir = Path(args.data_dir) if args.data_dir else settings.train_data_path
     if args.reset:
-        print("Đang xóa collection cũ trong ChromaDB (--reset)...")
+        print("Đang xóa collection cũ trong ChromaDB & BM25 (--reset)...")
     print(f"Đang nạp tài liệu từ: {data_dir} (EMBED_PROVIDER={settings.embed_provider})...")
     try:
         stats = run_ingestion_pipeline(data_dir=data_dir, reset=args.reset)
@@ -58,18 +88,21 @@ def _handle_ask(args: argparse.Namespace) -> int:
     response = ask_question(
         question=args.question,
         top_k=args.top_k,
+        threshold=args.threshold,
+        mode=args.mode,
+        rerank_provider=args.reranker,
         provider=provider,
         model=args.model,
     )
     print(f"\n[Trả lời]:\n{response.answer}")
-    _print_sources(response.sources)
+    _print_sources(response.sources, response.diagnostics)
     return 0
 
 
 def _handle_chat(args: argparse.Namespace) -> int:
     provider = args.provider or settings.llm_provider
     print(
-        f"Citera MVP CLI Chat (LLM_PROVIDER={provider}). "
+        f"Citera Hybrid RAG Chat (LLM_PROVIDER={provider}). "
         "Nhập câu hỏi hoặc gõ 'exit' để thoát.\n"
     )
     while True:
@@ -85,7 +118,15 @@ def _handle_chat(args: argparse.Namespace) -> int:
             print("Tạm biệt!")
             return 0
 
-        sources = retrieve_documents(query=question, top_k=args.top_k)
+        diag = retrieve_with_diagnostics(
+            query=question,
+            top_k=args.top_k,
+            threshold=args.threshold,
+            mode=args.mode,
+            rerank_provider=args.reranker,
+        )
+        sources = diag.final_documents
+        t_gen = time.perf_counter()
         print("\nCitera > ", end="", flush=True)
         for token in stream_answer(
             question=question,
@@ -94,19 +135,63 @@ def _handle_chat(args: argparse.Namespace) -> int:
             model=args.model,
         ):
             print(token, end="", flush=True)
+        gen_ms = (time.perf_counter() - t_gen) * 1000.0
         print()
-        _print_sources(sources)
+
+        try:
+            log_query_event(
+                diagnostics=diag,
+                llm_provider=provider,
+                embed_provider=settings.embed_provider,
+                refused=(len(sources) == 0),
+                generation_ms=gen_ms,
+            )
+        except OSError:
+            pass
+
+        _print_sources(sources, diag)
         print("-" * 60)
+
+
+def _add_retrieval_flags(sub: argparse.ArgumentParser) -> None:
+    sub.add_argument(
+        "--provider",
+        choices=["gemini", "ollama"],
+        default=None,
+        help="Ghi đè LLM_PROVIDER trong .env",
+    )
+    sub.add_argument("--model", type=str, default=None, help="Tên model LLM cụ thể")
+    sub.add_argument(
+        "--top-k", type=int, default=None, help="Số lượng chunk giữ lại cuối cùng"
+    )
+    sub.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Ngưỡng điểm tin cậy tối thiểu (mặc định đọc từ RERANK_THRESHOLD)",
+    )
+    sub.add_argument(
+        "--mode",
+        choices=["hybrid", "vector"],
+        default=None,
+        help="Chế độ tìm kiếm: hybrid (BM25 + Vector + RRF) hoặc vector",
+    )
+    sub.add_argument(
+        "--reranker",
+        choices=["cohere", "local", "rrf"],
+        default=None,
+        help="Bộ chấm điểm lại (mặc định đọc từ RERANK_PROVIDER, có fallback tự động)",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Citera RAG — Phase 1 MVP CLI (Ingest & Document Q&A)"
+        description="Citera RAG — Hybrid Search, Reranking & Grounded Q&A CLI"
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     ingest_parser = subparsers.add_parser(
-        "ingest", help="Đọc tài liệu trong TrainData/, chia chunk và lưu vào ChromaDB"
+        "ingest", help="Đọc tài liệu trong TrainData/, chia chunk và lưu ChromaDB + BM25"
     )
     ingest_parser.add_argument(
         "--data-dir",
@@ -117,37 +202,19 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_parser.add_argument(
         "--reset",
         action="store_true",
-        help="Xóa collection ChromaDB cũ trước khi nạp lại (cần dùng khi đổi model embedding)",
+        help="Xóa collection ChromaDB & BM25 cũ trước khi nạp lại",
     )
 
     ask_parser = subparsers.add_parser(
-        "ask", help="Hỏi 1 câu đơn lẻ từ tài liệu đã index"
+        "ask", help="Hỏi 1 câu đơn lẻ với Hybrid Search + Reranker + Threshold"
     )
     ask_parser.add_argument("question", type=str, help="Câu hỏi cần tra cứu")
-    ask_parser.add_argument(
-        "--provider",
-        choices=["gemini", "ollama"],
-        default=None,
-        help="Ghi đè LLM_PROVIDER trong .env",
-    )
-    ask_parser.add_argument("--model", type=str, default=None, help="Tên model cụ thể")
-    ask_parser.add_argument(
-        "--top-k", type=int, default=None, help="Số lượng chunk lấy ra từ ChromaDB"
-    )
+    _add_retrieval_flags(ask_parser)
 
     chat_parser = subparsers.add_parser(
         "chat", help="Chế độ hỏi đáp tương tác nhiều lượt trên terminal (có streaming)"
     )
-    chat_parser.add_argument(
-        "--provider",
-        choices=["gemini", "ollama"],
-        default=None,
-        help="Ghi đè LLM_PROVIDER trong .env",
-    )
-    chat_parser.add_argument("--model", type=str, default=None, help="Tên model cụ thể")
-    chat_parser.add_argument(
-        "--top-k", type=int, default=None, help="Số lượng chunk lấy ra từ ChromaDB"
-    )
+    _add_retrieval_flags(chat_parser)
 
     return parser
 
