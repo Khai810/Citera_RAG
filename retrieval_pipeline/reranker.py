@@ -79,9 +79,12 @@ def _rerank_with_cohere(
     candidates: list[Document],
     cohere_client: Any | None = None,
 ) -> list[Document]:
-    import cohere
+    if cohere_client is None:
+        import cohere
 
-    client = cohere_client or cohere.ClientV2(api_key=settings.cohere_api_key)
+        client = cohere.ClientV2(api_key=settings.cohere_api_key)
+    else:
+        client = cohere_client
     texts = [doc.page_content for doc in candidates]
     response = client.rerank(
         model=settings.cohere_rerank_model,
