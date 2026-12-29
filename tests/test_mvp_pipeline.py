@@ -171,16 +171,21 @@ def test_end_to_end_mvp_ingestion_retrieval_and_generation(tmp_path: Path) -> No
         embeddings=embeddings,
         batch_delay=0.0,
     )
-    assert stats == {"files": 1, "pages": 2, "chunks": 2}
+    assert stats["files"] == 1
+    assert stats["pages"] == 2
+    assert stats["chunks"] == 2
+    assert stats["added_files"] == 1
 
-    # Re-running ingestion with identical chunk_ids must upsert cleanly without duplicating
-    run_ingestion_pipeline(
+    # Re-running ingestion on unchanged file must skip re-embedding via SHA-256 tracker
+    second_stats = run_ingestion_pipeline(
         data_dir=data_dir,
         persist_directory=db_dir,
         collection_name="test_mvp",
         embeddings=embeddings,
         batch_delay=0.0,
     )
+    assert second_stats["skipped_files"] == 1
+    assert second_stats["chunks"] == 0
     retrieved = retrieve_documents(
         query="query key value matrices in Transformer attention",
         top_k=2,

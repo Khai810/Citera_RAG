@@ -78,10 +78,11 @@ Citera_RAG/
 │       └── ci.yml                 # Kiểm tra tự động trên mỗi PR
 ├── eval/
 │   └── eval_set.json              # Bộ câu hỏi đánh giá chất lượng RAG
-├── ingestion_pipeline/            # Loader (PDF/TXT/MD), Chunker, Chroma Embedder
+├── ingestion_pipeline/            # Tracker (SHA-256), Docling/DOCX Loader, Semantic Chunker, Chroma & BM25
 ├── retrieval_pipeline/            # Chroma Vector Retriever & Grounded Generator
 ├── tests/
-│   └── test_mvp_pipeline.py       # Kiểm thử tự động end-to-end luồng MVP
+│   ├── test_mvp_pipeline.py       # Kiểm thử tự động end-to-end luồng MVP
+│   └── test_phase2_ingestion.py   # Kiểm thử SHA-256 sync, bảng biểu, Semantic Chunking & BM25
 ├── TrainData/                     # Thư mục chứa tài liệu đầu vào (git-ignored)
 ├── bm25_index/                    # Cache chỉ mục BM25 trên đĩa (git-ignored)
 ├── chroma_db/                     # Cơ sở dữ liệu vector Chroma (git-ignored)

@@ -33,7 +33,7 @@ jobs:
       - name: Install core & lint/test dependencies
         run: |
           pip install --quiet \
-            python-dotenv pydantic pypdf chromadb \
+            python-dotenv pydantic pypdf chromadb rank-bm25 \
             langchain-core langchain-text-splitters langchain-chroma \
             pytest ruff
 
