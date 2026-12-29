@@ -79,10 +79,11 @@ Citera_RAG/
 ├── eval/
 │   └── eval_set.json              # Bộ câu hỏi đánh giá chất lượng RAG
 ├── ingestion_pipeline/            # Tracker (SHA-256), Docling/DOCX Loader, Semantic Chunker, Chroma & BM25
-├── retrieval_pipeline/            # Chroma Vector Retriever & Grounded Generator
+├── retrieval_pipeline/            # Hybrid (BM25 + Vector + RRF), Reranker + Fallback, Threshold, JSONL Logger
 ├── tests/
 │   ├── test_mvp_pipeline.py       # Kiểm thử tự động end-to-end luồng MVP
-│   └── test_phase2_ingestion.py   # Kiểm thử SHA-256 sync, bảng biểu, Semantic Chunking & BM25
+│   ├── test_phase2_ingestion.py   # Kiểm thử SHA-256 sync, bảng biểu, Semantic Chunking & BM25
+│   └── test_phase3_retrieval.py   # Kiểm thử Hybrid RRF, Reranker fallback, Threshold & JSONL log
 ├── TrainData/                     # Thư mục chứa tài liệu đầu vào (git-ignored)
 ├── bm25_index/                    # Cache chỉ mục BM25 trên đĩa (git-ignored)
 ├── chroma_db/                     # Cơ sở dữ liệu vector Chroma (git-ignored)
@@ -140,19 +141,19 @@ Chỉnh sửa `.env` theo chế độ bạn muốn chạy:
 - **Cấu hình Embedding & Reranker:**
   - Điền `COHERE_API_KEY` nếu dùng `EMBED_PROVIDER=cohere` / `RERANK_PROVIDER=cohere`, hoặc chuyển sang `local` để dùng mô hình HuggingFace tại máy.
 
-### 3. Chạy qua CLI (Giai đoạn 1 — MVP)
+### 3. Chạy qua CLI (Hybrid Search + Reranking + Threshold)
 
-Đặt tài liệu học tập (`PDF`, `TXT`, `MD`) vào `TrainData/`, sau đó nạp vào ChromaDB và hỏi đáp ngay trên terminal:
+Đặt tài liệu học tập (`PDF`, `DOCX`, `TXT`, `MD`) vào `TrainData/`, sau đó nạp vào ChromaDB + BM25 và hỏi đáp ngay trên terminal:
 
 ```bash
-# 1. Đọc tài liệu trong TrainData/, chia chunk và lưu vào ChromaDB
+# 1. Đọc tài liệu trong TrainData/ (tự động bỏ qua file không đổi qua SHA-256)
 python cli.py ingest
 
-# 2. Hỏi 1 câu đơn lẻ (tự động dùng LLM_PROVIDER trong .env hoặc ghi đè qua --provider)
+# 2. Hỏi 1 câu với Hybrid Search (BM25 + Vector + RRF + Rerank + Threshold)
 python cli.py ask "Nội dung chính của chương 1 là gì?"
-python cli.py ask "Tóm tắt thuật toán chính" --provider ollama
+python cli.py ask "Độ chính xác mô hình CNN-Transformer là bao nhiêu?" --threshold 0.35 --mode hybrid
 
-# 3. Chế độ hội thoại tương tác nhiều lượt trên terminal (hỗ trợ streaming)
+# 3. Chế độ hội thoại tương tác nhiều lượt trên terminal (hỗ trợ streaming + ghi log logs/queries.jsonl)
 python cli.py chat
 ```
 

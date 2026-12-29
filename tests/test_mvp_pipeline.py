@@ -189,6 +189,7 @@ def test_end_to_end_mvp_ingestion_retrieval_and_generation(tmp_path: Path) -> No
     retrieved = retrieve_documents(
         query="query key value matrices in Transformer attention",
         top_k=2,
+        threshold=0.0,
         embeddings=embeddings,
         persist_directory=db_dir,
         collection_name="test_mvp",

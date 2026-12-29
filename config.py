@@ -21,9 +21,13 @@ class Settings:
     # Embedding & Reranking
     # EMBED_PROVIDER hỗ trợ: "cohere", "local", "gemini", "ollama"
     embed_provider: str = os.getenv("EMBED_PROVIDER", "cohere").strip().lower()
+    # RERANK_PROVIDER hỗ trợ: "cohere", "local", "rrf" (tự động fallback sang rrf nếu thiếu key/gói)
     rerank_provider: str = os.getenv("RERANK_PROVIDER", "cohere").strip().lower()
     cohere_api_key: str = os.getenv("COHERE_API_KEY", "").strip()
     cohere_embed_model: str = os.getenv("COHERE_EMBED_MODEL", "embed-multilingual-v3.0").strip()
+    cohere_rerank_model: str = os.getenv(
+        "COHERE_RERANK_MODEL", "rerank-multilingual-v3.0"
+    ).strip()
     gemini_embed_model: str = os.getenv(
         "GEMINI_EMBED_MODEL", "models/text-embedding-004"
     ).strip()
@@ -39,9 +43,7 @@ class Settings:
     logs_path: Path = Path(os.getenv("LOGS_PATH", "./logs/queries.jsonl"))
 
     # Phase 2 Parser & Chunking parameters
-    # PARSER_BACKEND: "auto" (ưu tiên Docling nếu đã cài, fallback parser nhanh), "docling", "fast"
     parser_backend: str = os.getenv("PARSER_BACKEND", "auto").strip().lower()
-    # CHUNKER_MODE: "semantic" hoặc "recursive"
     chunker_mode: str = os.getenv("CHUNKER_MODE", "semantic").strip().lower()
     semantic_similarity_threshold: float = float(
         os.getenv("SEMANTIC_SIMILARITY_THRESHOLD", "0.55")
@@ -52,7 +54,9 @@ class Settings:
     chunk_size: int = int(os.getenv("CHUNK_SIZE", "800"))
     chunk_overlap: int = int(os.getenv("CHUNK_OVERLAP", "150"))
 
-    # Retrieval parameters
+    # Phase 3 Hybrid Retrieval & Reranking parameters
+    retrieval_mode: str = os.getenv("RETRIEVAL_MODE", "hybrid").strip().lower()
+    rrf_k: int = int(os.getenv("RRF_K", "60"))
     top_k_bm25: int = int(os.getenv("TOP_K_BM25", "15"))
     top_k_vector: int = int(os.getenv("TOP_K_VECTOR", "15"))
     top_k_final: int = int(os.getenv("TOP_K_FINAL", "5"))
