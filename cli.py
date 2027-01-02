@@ -8,10 +8,12 @@ from pathlib import Path
 from config import settings
 from ingestion_pipeline import run_ingestion_pipeline
 from retrieval_pipeline import (
+    ConversationMemory,
     RetrievalDiagnostics,
     ask_question,
     log_query_event,
     retrieve_with_diagnostics,
+    rewrite_query,
     stream_answer,
 )
 
@@ -101,9 +103,11 @@ def _handle_ask(args: argparse.Namespace) -> int:
 
 def _handle_chat(args: argparse.Namespace) -> int:
     provider = args.provider or settings.llm_provider
+    memory = ConversationMemory(max_messages=settings.memory_window)
     print(
-        f"Citera Hybrid RAG Chat (LLM_PROVIDER={provider}). "
-        "Nhập câu hỏi hoặc gõ 'exit' để thoát.\n"
+        f"Citera Conversational RAG Chat (LLM_PROVIDER={provider}, "
+        f"memory={settings.memory_window} msgs).\n"
+        "Nhập câu hỏi, gõ '/clear' để xóa bộ nhớ hội thoại, hoặc 'exit' để thoát.\n"
     )
     while True:
         try:
@@ -117,33 +121,62 @@ def _handle_chat(args: argparse.Namespace) -> int:
         if question.lower() in {"exit", "quit", "q"}:
             print("Tạm biệt!")
             return 0
+        if question.lower() in {"/clear", "clear"}:
+            memory.clear()
+            print("[Đã xóa bộ nhớ hội thoại — bắt đầu phiên hỏi mới]\n")
+            continue
+
+        history = memory.recent_messages()
+        rewrite_res = rewrite_query(
+            question=question,
+            chat_history=history,
+            provider=provider,
+            model=args.model,
+        )
+        if rewrite_res.was_rewritten:
+            print(
+                f"[Query Rewrite ({rewrite_res.latency_ms:.0f} ms)]: "
+                f"{rewrite_res.standalone_query}"
+            )
 
         diag = retrieve_with_diagnostics(
-            query=question,
+            query=rewrite_res.standalone_query,
+            original_query=question,
             top_k=args.top_k,
             threshold=args.threshold,
             mode=args.mode,
             rerank_provider=args.reranker,
         )
         sources = diag.final_documents
+        refused = len(sources) == 0
+
         t_gen = time.perf_counter()
         print("\nCitera > ", end="", flush=True)
+        chunks_out: list[str] = []
         for token in stream_answer(
             question=question,
             context_docs=sources,
             provider=provider,
             model=args.model,
+            chat_history=history,
         ):
             print(token, end="", flush=True)
+            chunks_out.append(token)
         gen_ms = (time.perf_counter() - t_gen) * 1000.0
         print()
+
+        full_answer = "".join(chunks_out).strip()
+        if not refused and full_answer:
+            memory.add_turn(question=question, answer=full_answer)
 
         try:
             log_query_event(
                 diagnostics=diag,
                 llm_provider=provider,
                 embed_provider=settings.embed_provider,
-                refused=(len(sources) == 0),
+                refused=refused,
+                was_rewritten=rewrite_res.was_rewritten,
+                rewrite_ms=rewrite_res.latency_ms,
                 generation_ms=gen_ms,
             )
         except OSError:
@@ -186,7 +219,7 @@ def _add_retrieval_flags(sub: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Citera RAG — Hybrid Search, Reranking & Grounded Q&A CLI"
+        description="Citera RAG — Conversational Hybrid Search & Grounded Q&A CLI"
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -212,7 +245,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_retrieval_flags(ask_parser)
 
     chat_parser = subparsers.add_parser(
-        "chat", help="Chế độ hỏi đáp tương tác nhiều lượt trên terminal (có streaming)"
+        "chat",
+        help="Hội thoại nhiều lượt có bộ nhớ 10 tin nhắn + Query Rewriting + Streaming",
     )
     _add_retrieval_flags(chat_parser)
 
