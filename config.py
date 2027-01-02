@@ -62,6 +62,7 @@ class Settings:
     top_k_final: int = int(os.getenv("TOP_K_FINAL", "5"))
     rerank_threshold: float = float(os.getenv("RERANK_THRESHOLD", "0.35"))
     memory_window: int = int(os.getenv("MEMORY_WINDOW", "10"))
+    rewrite_model: str = os.getenv("REWRITE_MODEL", "").strip()
 
     # Ingestion batching & retry
     embed_batch_size: int = int(os.getenv("EMBED_BATCH_SIZE", "25"))

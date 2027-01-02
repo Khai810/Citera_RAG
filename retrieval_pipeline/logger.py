@@ -26,6 +26,8 @@ def log_query_event(
     llm_provider: str | None = None,
     embed_provider: str | None = None,
     refused: bool = False,
+    was_rewritten: bool = False,
+    rewrite_ms: float = 0.0,
     generation_ms: float = 0.0,
     logs_path: Path | None = None,
     persist_directory: Path | None = None,
@@ -55,15 +57,17 @@ def log_query_event(
 
     retrieval_total = float(diagnostics.latency_ms.get("retrieval_total", 0.0))
     latency = {
+        "rewrite": round(rewrite_ms, 2),
         **diagnostics.latency_ms,
         "generation": round(generation_ms, 2),
-        "total": round(retrieval_total + generation_ms, 2),
+        "total": round(rewrite_ms + retrieval_total + generation_ms, 2),
     }
 
     record: dict[str, Any] = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "original_query": diagnostics.original_query,
         "rewritten_query": diagnostics.search_query,
+        "was_rewritten": was_rewritten,
         "mode": diagnostics.mode,
         "llm_provider": (llm_provider or settings.llm_provider).strip().lower(),
         "embed_provider": (embed_provider or settings.embed_provider).strip().lower(),

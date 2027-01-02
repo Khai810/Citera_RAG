@@ -79,11 +79,12 @@ Citera_RAG/
 ├── eval/
 │   └── eval_set.json              # Bộ câu hỏi đánh giá chất lượng RAG
 ├── ingestion_pipeline/            # Tracker (SHA-256), Docling/DOCX Loader, Semantic Chunker, Chroma & BM25
-├── retrieval_pipeline/            # Hybrid (BM25 + Vector + RRF), Reranker + Fallback, Threshold, JSONL Logger
+├── retrieval_pipeline/            # Query Rewriter (Memory), Hybrid RRF, Reranker, Threshold & JSONL Logger
 ├── tests/
 │   ├── test_mvp_pipeline.py       # Kiểm thử tự động end-to-end luồng MVP
 │   ├── test_phase2_ingestion.py   # Kiểm thử SHA-256 sync, bảng biểu, Semantic Chunking & BM25
-│   └── test_phase3_retrieval.py   # Kiểm thử Hybrid RRF, Reranker fallback, Threshold & JSONL log
+│   ├── test_phase3_retrieval.py   # Kiểm thử Hybrid RRF, Reranker fallback, Threshold & JSONL log
+│   └── test_phase4_memory.py      # Kiểm thử ConversationMemory 10 tin nhắn & Query Rewriting
 ├── TrainData/                     # Thư mục chứa tài liệu đầu vào (git-ignored)
 ├── bm25_index/                    # Cache chỉ mục BM25 trên đĩa (git-ignored)
 ├── chroma_db/                     # Cơ sở dữ liệu vector Chroma (git-ignored)
